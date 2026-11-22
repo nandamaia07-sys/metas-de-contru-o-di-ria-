@@ -119,6 +119,9 @@ h1.plano-tema{font-size:1.4rem}
 .ptempo span{display:block;font-size:.75rem;color:var(--suave)}
 .ptempo b{display:block;margin-top:2px;font-size:.95rem}
 .card .plano-tema{margin-bottom:2px}
+.inv{display:flex;flex-wrap:wrap;gap:8px;margin:0 0 10px}
+.inv span{padding:7px 12px;border-radius:99px;border:1px dashed var(--futuro);color:var(--suave);font-size:.85rem;font-weight:600}
+.inv span.ok{border:1px solid var(--ok);background:rgba(240,178,62,.14);color:var(--texto)}
 @keyframes cai{from{transform:translateY(-30px);opacity:0}to{transform:none;opacity:1}}
 .cai{animation:cai .45s cubic-bezier(.3,1.4,.5,1)}
 @media (prefers-reduced-motion:reduce){.cai{animation:none}}
@@ -138,19 +141,28 @@ h1.plano-tema{font-size:1.4rem}
     <button class="btn" id="f-foto-add" type="button">Escolher foto</button>
     <button class="btn" id="f-foto-rem" type="button" hidden>Remover foto</button>
   </div>
-  <label for="f-dias">Em quantos dias? (um bloco por dia)</label>
+  <label for="f-dias">Em quantos dias? (um passo por dia)</label>
   <input id="f-dias" type="number" inputmode="numeric" min="1" max="365" value="60">
   <label for="f-ini">Começa em</label>
   <input id="f-ini" type="date">
-  <span class="rot">Construção</span>
+  <span class="rot">Forma (construção ou plantação)</span>
   <div class="chips" id="f-formato" role="radiogroup" aria-label="Formato">
     <button type="button" class="chip" data-formato="casa">Casa</button>
     <button type="button" class="chip" data-formato="predio">Prédio</button>
     <button type="button" class="chip" data-formato="fazenda">Fazenda</button>
+    <button type="button" class="chip" data-formato="plantacao">Plantação</button>
+  </div>
+  <div id="f-planta-box" hidden>
+    <span class="rot">Planta</span>
+    <div class="chips" id="f-planta" role="radiogroup" aria-label="Planta">
+      <button type="button" class="chip" data-planta="coqueiro">Coqueiro</button>
+      <button type="button" class="chip" data-planta="laranjeira">Laranjeira</button>
+      <button type="button" class="chip" data-planta="girassol">Girassol</button>
+    </div>
   </div>
   <span class="rot">Cor</span>
   <div class="cores" id="f-cor" role="radiogroup" aria-label="Cor"></div>
-  <label for="f-frase">Frase ou versículo para o telhado (opcional)</label>
+  <label for="f-frase">Frase ou versículo (telhado ou céu da plantação)</label>
   <textarea id="f-frase" maxlength="160" placeholder="Ex.: Tudo posso naquele que me fortalece. (Fp 4:13)"></textarea>
   <button class="btn repor" id="f-excluir" type="button" hidden>Excluir meta</button>
   <div class="linha2">
@@ -247,7 +259,7 @@ const CORES={
   marinho:{n:'Azul marinho',b:'#35549A',bb:'#7C9BDB',t:'#1B2F5C',tb:'#101d3a'}
 };
 let db=load(); let view=null; let sel=null; let ultimo=null; let tab='ativas';
-let editId=null, dFormato='casa', dCor='marrom', dFoto='';
+let editId=null, dFormato='casa', dCor='marrom', dFoto='', dPlanta='coqueiro', ganho=null;
 let secao='metas', planoView=null, editPlanoId=null, areaView=null, aMes='', aNota=null, aObs='', editVersId=null, editAreaId=null;
 
 function load(){try{return JSON.parse(localStorage.getItem(KEY))||{metas:[]}}catch(e){return{metas:[]}}}
@@ -536,6 +548,148 @@ function casaSVG(m,thumb){
   }
   return `<svg viewBox="0 0 ${VW} ${H}" role="img" aria-label="Construção: ${k.feitos} de ${N} blocos">${out}</svg>`;
 }
+/* ---------- plantação ---------- */
+const FERR=[{n:'Terra'},{n:'Enxada'},{n:'Semente'},{n:'Regador'},{n:'Adubo'},{n:'Cerca'}];
+const PLANTAS={
+  coqueiro:{n:'Coqueiro',art:'o',fim:'O coqueiro está carregado de cocos.'},
+  laranjeira:{n:'Laranjeira',art:'a',fim:'A laranjeira está carregada de laranjas.'},
+  girassol:{n:'Girassol',art:'o',fim:'O girassol floresceu por inteiro.'}
+};
+function plantaDe(m){return PLANTAS[m.planta]?m.planta:'coqueiro'}
+function ferrQtd(N){return N<=3?1:N<=6?3:N<=11?4:N<=20?5:6}
+function plantaEstado(m){
+  const N=m.dias, T=ferrQtd(N), f=contar(m).feitos, R=N-T;
+  let g=0; if(f>=N) g=1; else if(f>T) g=(f-T)/R;
+  return {N,T,f,R,tools:Math.min(f,T),g,cheia:f>=N};
+}
+function ganhoTxt(m){
+  if(m.formato!=='plantacao') return null;
+  const e=plantaEstado(m), P=PLANTAS[plantaDe(m)];
+  if(e.cheia) return {id:m.id,txt:'Colheita! '+P.fim};
+  if(e.f>0&&e.f<=e.T) return {id:m.id,txt:'Você conquistou: '+FERR[e.f-1].n+'!'};
+  return {id:m.id,txt:'Mais um dia cumprido: '+P.art+' '+P.n.toLowerCase()+' cresceu!'};
+}
+const n1=v=>(+v).toFixed(1);
+function coqueiro(g){
+  const bx=160,by=214,h=6+104*g,tx=bx+14*g,ty=by-h,w=2.5+5.5*g;
+  const d=`M${bx} ${by} Q${n1(bx-16*g)} ${n1(by-h*0.55)} ${n1(tx)} ${n1(ty)}`;
+  let o=`<path d="${d}" fill="none" stroke="#8D6A45" stroke-width="${n1(w)}" stroke-linecap="round"/>`;
+  if(g>0.3) o+=`<path d="${d}" fill="none" stroke="#6B4A2B" stroke-width="${n1(w*0.9)}" stroke-dasharray="1.3 6"/>`;
+  const n=g<0.12?2:g<0.3?4:g<0.55?5:7;
+  const A={2:[-145,-35],4:[-160,-125,-55,-20],5:[-165,-130,-90,-50,-15],7:[-175,-145,-115,-90,-65,-35,-5]}[n];
+  const L=10+48*g;
+  for(const a of A){
+    const r=a*Math.PI/180, c=Math.cos(r), sn=Math.sin(r);
+    const fd=`M${n1(tx)} ${n1(ty)} Q${n1(tx+c*L*0.55)} ${n1(ty+sn*L*0.55-L*0.28)} ${n1(tx+c*L)} ${n1(ty+sn*L+L*0.3)}`;
+    o+=`<path d="${fd}" fill="none" stroke="#2E8B4E" stroke-width="${n1(2+3.5*g)}" stroke-linecap="round"/><path d="${fd}" fill="none" stroke="#6FC885" stroke-width="${n1(0.8+1.2*g)}" stroke-linecap="round"/>`;
+  }
+  if(g>=0.85){
+    const q=(g-0.85)/0.15, r=3.2+1.8*q;
+    for(const [dx,dy] of [[-5,5],[5,6],[0,11]]) o+=`<circle cx="${n1(tx+dx)}" cy="${n1(ty+dy)}" r="${n1(r)}" fill="#7A5230" stroke="#54361C" stroke-width="1"/>`;
+  }
+  return o;
+}
+function laranjeira(g){
+  const bx=160,by=214,th=8+58*g,w=3+5*g,r=6+54*g,cy=by-th-r*0.55;
+  let o=`<rect x="${n1(bx-w/2)}" y="${n1(by-th)}" width="${n1(w)}" height="${n1(th)}" rx="${n1(w/3)}" fill="#8D6A45"/>`;
+  o+=`<circle cx="${n1(bx-r*0.45)}" cy="${n1(cy+r*0.18)}" r="${n1(r*0.62)}" fill="#2F8A4A"/><circle cx="${n1(bx+r*0.45)}" cy="${n1(cy+r*0.18)}" r="${n1(r*0.62)}" fill="#2F8A4A"/><circle cx="${n1(bx)}" cy="${n1(cy)}" r="${n1(r*0.75)}" fill="#3FA05A"/>`;
+  if(g>=0.8){
+    const q=(g-0.8)/0.2, pos=[[-0.35,-0.1],[0.3,-0.3],[0.05,0.25],[-0.55,0.3],[0.5,0.2],[-0.1,-0.5]], nf=Math.max(1,Math.round(6*q));
+    for(let i=0;i<nf;i++) o+=`<circle cx="${n1(bx+pos[i][0]*r)}" cy="${n1(cy+pos[i][1]*r)}" r="${n1(3+2.2*q)}" fill="#F39A2E" stroke="#C77514" stroke-width="1"/>`;
+  }
+  return o;
+}
+function girassol(g){
+  const bx=160,by=214,h=10+118*g,ty=by-h,w=2+3.5*g;
+  let o=`<path d="M${bx} ${by} Q${n1(bx+6*g)} ${n1(by-h*0.5)} ${bx} ${n1(ty)}" fill="none" stroke="#4C9A4C" stroke-width="${n1(w)}" stroke-linecap="round"/>`;
+  if(g>0.2){
+    const s=Math.min(1,(g-0.2)/0.4), y1=by-h*0.35, y2=by-h*0.55;
+    o+=`<ellipse cx="${n1(bx-12*s-2)}" cy="${n1(y1)}" rx="${n1(12*s)}" ry="${n1(5*s)}" transform="rotate(-25 ${bx-2} ${n1(y1)})" fill="#3FA05A"/>`;
+    o+=`<ellipse cx="${n1(bx+12*s+2)}" cy="${n1(y2)}" rx="${n1(12*s)}" ry="${n1(5*s)}" transform="rotate(25 ${bx+2} ${n1(y2)})" fill="#3FA05A"/>`;
+  }
+  if(g<0.5) o+=`<circle cx="${bx}" cy="${n1(ty)}" r="${n1(3+8*g)}" fill="#5FBF73"/>`;
+  else{
+    const rr=6+34*(g-0.5);
+    for(let i=0;i<12;i++){
+      const a=i*30, r=a*Math.PI/180, px=bx+Math.cos(r)*rr*0.85, py=ty+Math.sin(r)*rr*0.85;
+      o+=`<ellipse cx="${n1(px)}" cy="${n1(py)}" rx="${n1(rr*0.45)}" ry="${n1(rr*0.18)}" transform="rotate(${a} ${n1(px)} ${n1(py)})" fill="#F5C242"/>`;
+    }
+    o+=`<circle cx="${bx}" cy="${n1(ty)}" r="${n1(rr*0.55)}" fill="#6B4423"/>`;
+  }
+  return o;
+}
+function plantacaoSVG(m,thumb){
+  const e=plantaEstado(m), tipo=plantaDe(m), id='sk'+String(m.id).replace(/\W/g,'');
+  const gh='fill="none" stroke="#6F8CA6" stroke-width="1.5" stroke-dasharray="4 3"';
+  const tem=i=>i<e.tools, mostra=i=>i<e.T;
+  let o=`<defs><linearGradient id="${id}" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#2A5C86"/><stop offset="1" stop-color="#8EC5E6"/></linearGradient></defs>`;
+  o+=`<rect width="320" height="250" rx="12" fill="url(#${id})"/><circle cx="288" cy="46" r="14" fill="#F6D860"/>`;
+  if(!thumb&&m.frase) o+=textoSVG(m.frase,145,8,230,44,'#fff');
+  // terra
+  if(tem(0)) o+=`<rect x="0" y="212" width="320" height="38" fill="#6B4A2B"/><rect x="0" y="212" width="320" height="6" fill="#4C9A4C"/><ellipse cx="160" cy="215" rx="40" ry="7" fill="#7A5433"/>`;
+  else o+=`<rect x="6" y="212" width="308" height="32" rx="4" ${gh}/>`;
+  // regador
+  if(mostra(3)){
+    const a=tem(3)?'fill="#4A90D9" stroke="#2F6BAA" stroke-width="1.5"':gh, b=tem(3)?'stroke="#2F6BAA"':'stroke="#6F8CA6" stroke-dasharray="4 3"';
+    o+=`<path d="M40 190 L74 190 L70 216 L44 216 Z" ${a}/><path d="M42 198 L24 182" fill="none" ${b} stroke-width="4" stroke-linecap="round"/><path d="M72 194 Q92 200 72 212" fill="none" ${b} stroke-width="3"/>`;
+  }
+  // adubo
+  if(mostra(4)){
+    const a=tem(4)?'fill="#D6C28E" stroke="#A8925A" stroke-width="1.5"':gh;
+    o+=`<rect x="98" y="192" width="26" height="24" rx="4" ${a}/>`+(tem(4)?`<rect x="103" y="201" width="16" height="9" rx="2" fill="#4C9A4C"/>`:'');
+  }
+  // cerca
+  if(mostra(5)){
+    if(tem(5)){
+      const a='fill="#C98E4B" stroke="#8D5E2A" stroke-width="1"';
+      for(const x of [200,214,228,242]) o+=`<rect x="${x}" y="190" width="6" height="26" rx="1" ${a}/>`;
+      o+=`<rect x="198" y="197" width="52" height="4" ${a}/><rect x="198" y="207" width="52" height="4" ${a}/>`;
+    } else o+=`<rect x="198" y="190" width="52" height="26" rx="2" ${gh}/>`;
+  }
+  // enxada
+  if(mostra(1)){
+    const hd=tem(1)?'stroke="#8D6A45"':'stroke="#6F8CA6" stroke-dasharray="4 3"', bl=tem(1)?'fill="#9AA5B1" stroke="#6B7683" stroke-width="1.5"':gh;
+    o+=`<line x1="268" y1="140" x2="278" y2="214" ${hd} stroke-width="4" stroke-linecap="round"/><path d="M274 204 L300 210 L298 218 L272 214 Z" ${bl}/>`;
+  }
+  // semente / planta
+  if(e.g>0) o+=tipo==='laranjeira'?laranjeira(e.g):tipo==='girassol'?girassol(e.g):coqueiro(e.g);
+  else if(mostra(2)) o+=tem(2)?`<ellipse cx="160" cy="209" rx="4.5" ry="3" fill="#6B4423" stroke="#3B2515" stroke-width="1"/>`:`<ellipse cx="160" cy="207" rx="5" ry="3.4" ${gh}/>`;
+  return `<svg viewBox="0 0 320 250" role="img" aria-label="Plantação: ${e.f} de ${e.N} dias cumpridos">${o}</svg>`;
+}
+function diasSVG(m){
+  const N=m.dias, c=N<=10?5:8, bw=40, bh=28, g=3, pad=8, rows=Math.ceil(N/c), W=c*bw+pad*2, H=rows*bh+pad*2, cor=corDe(m);
+  let o='';
+  for(let i=0;i<N;i++){
+    const x=pad+(i%c)*bw, y=pad+Math.floor(i/c)*bh, st=status(m,i);
+    let a,tc;
+    if(st==='ok'){a=`fill="${cor.b}" stroke="${cor.bb}" stroke-width="1.5"`;tc=lum(cor.b)>0.6?'#1d1403':'#fff';}
+    else if(st==='repos'){a=`fill="${cor.b}" fill-opacity=".55" stroke="${cor.bb}" stroke-width="1.5"`;tc='#fff';}
+    else if(st==='falta'){a=`fill="rgba(255,122,107,.10)" stroke="#FF7A6B" stroke-width="1.5" stroke-dasharray="4 3"`;tc='#FF7A6B';}
+    else if(st==='hoje'){a=`fill="rgba(240,178,62,.12)" stroke="#F0B23E" stroke-width="2"`;tc='#F0B23E';}
+    else {a=`fill="none" stroke="#3A5873" stroke-width="1" stroke-dasharray="3 3"`;tc='#6F8CA6';}
+    const cls=(ultimo&&ultimo.id===m.id&&ultimo.i===i)?' class="cai"':'';
+    o+=`<rect data-i="${i}" tabindex="0" role="button" aria-label="Dia ${i+1}"${cls} x="${x+g/2}" y="${y+g/2}" width="${bw-g}" height="${bh-g}" rx="4" ${a}/>`;
+    o+=`<text x="${x+bw/2}" y="${y+bh/2+4}" text-anchor="middle" font-size="11" font-weight="700" fill="${tc}" pointer-events="none">${i+1}${st==='repos'?'✓':''}</text>`;
+  }
+  if(sel!==null&&sel<N){
+    const x=pad+(sel%c)*bw, y=pad+Math.floor(sel/c)*bh;
+    o+=`<rect x="${x+1}" y="${y+1}" width="${bw-2}" height="${bh-2}" rx="4" fill="none" stroke="#fff" stroke-width="2.5" pointer-events="none"/>`;
+  }
+  return `<svg viewBox="0 0 ${W} ${H}" role="group" aria-label="Dias da meta">${o}</svg>`;
+}
+function invHTML(m){
+  const e=plantaEstado(m), P=PLANTAS[plantaDe(m)];
+  let h=`<h2 class="sec" style="margin-top:16px">Ferramentas da plantação</h2>`;
+  if(ganho&&ganho.id===m.id) h+=`<div class="aviso vitoria">${esc(ganho.txt)}</div>`;
+  h+=`<div class="inv">`+FERR.slice(0,e.T).map((x,i)=>`<span class="${i<e.tools?'ok':''}">${i<e.tools?'✓ ':''}${x.n}</span>`).join('')+`</div>`;
+  let t;
+  if(e.cheia) t='Colheita! '+P.fim;
+  else if(e.tools<e.T) t='Próxima conquista: '+FERR[e.tools].n+'. Cada dia cumprido conquista uma ferramenta.';
+  else t='Ferramentas completas! Agora cada dia cumprido faz '+P.art+' '+P.n.toLowerCase()+' crescer ('+(e.f-e.T)+' de '+e.R+' dias, '+Math.round(e.g*100)+'%).';
+  h+=`<p class="info">${esc(t)}</p>`;
+  if(e.tools>=e.T) h+=`<div class="pbar" role="progressbar" aria-valuemin="0" aria-valuemax="100" aria-valuenow="${Math.round(e.g*100)}" aria-label="Crescimento"><i style="width:${(e.g*100).toFixed(2)}%;background:#5DAE6B"></i></div>`;
+  return h;
+}
 function temaStyle(m){const c=corDe(m);return `--b:${c.b};--bb:${c.bb}`}
 
 /* ---------- telas ---------- */
@@ -565,7 +719,7 @@ function lista(){
       h+=`<button class="card" data-act="abrir" data-id="${m.id}">${m.foto?`<img class="foto-mini" src="${m.foto}" alt="">`:''}<div class="corpo">
         <h2>${esc(m.nome)}</h2>
         <div class="barra" aria-hidden="true"><i style="width:${p(k.ok)};background:${c.b}"></i><i style="width:${p(k.repos)};background:${c.b};opacity:.55"></i><i style="width:${p(k.falta)};background:var(--falta)"></i></div>
-        <div class="meta-linha">${ano(m)} &middot; ${k.completa?'Concluída, pronta para o histórico':`${k.feitos} de ${m.dias} blocos`}${k.falta?` &middot; ${k.falta} ${k.falta>1?'faltas':'falta'}`:''}</div>
+        <div class="meta-linha">${ano(m)} &middot; ${k.completa?'Concluída, pronta para o histórico':`${k.feitos} de ${m.dias} ${m.formato==='plantacao'?'dias':'blocos'}`}${k.falta?` &middot; ${k.falta} ${k.falta>1?'faltas':'falta'}`:''}</div>
       </div></button>`;
     }
     h+=`<button class="btn primario fab" data-act="nova">Nova meta</button>`;
@@ -574,9 +728,9 @@ function lista(){
     for(const m of hist){
       const k=contar(m);
       h+=`<button class="card" data-act="abrir" data-id="${m.id}">
-        <div class="mini" style="${temaStyle(m)}">${casaSVG(m,true)}</div>
+        <div class="mini" style="${temaStyle(m)}">${m.formato==='plantacao'?plantacaoSVG(m,true):casaSVG(m,true)}</div>
         <div class="corpo"><h2>${esc(m.nome)}</h2>
-        <div class="meta-linha">${ano(m)} &middot; ${m.dias} blocos${m.concluidaEm?` &middot; concluída em ${fmtFull(m.concluidaEm)}`:''}${k.repos?` &middot; ${k.repos} ${k.repos>1?'repostos':'reposto'}`:''}</div></div>
+        <div class="meta-linha">${ano(m)} &middot; ${m.dias} ${m.formato==='plantacao'?'dias':'blocos'}${m.concluidaEm?` &middot; concluída em ${fmtFull(m.concluidaEm)}`:''}${k.repos?` &middot; ${k.repos} ${k.repos>1?'repostos':'reposto'}`:''}</div></div>
       </button>`;
     }
   }
@@ -590,15 +744,18 @@ function detalhe(m){
   else if(t>=m.dias) topo=`Meta de ${ano(m)} &middot; prazo encerrado em ${fmt(fim)}`;
   else topo=`Meta de ${ano(m)} &middot; dia ${t+1} de ${m.dias} &middot; termina em ${fmt(fim)}`;
 
+  const pl=m.formato==='plantacao', un=pl?'dia':'bloco';
   let h=`<div class="topo"><button class="link" data-act="voltar">&larr; ${arq?'Histórico':'Minhas metas'}</button>
   <button class="link forte" data-act="editar">Editar meta</button></div>
   <h1>${esc(m.nome)}</h1><p class="sub">${topo}</p>`;
   if(m.foto) h+=`<img class="foto" src="${m.foto}" alt="Foto da meta">`;
 
-  if(k.completa&&!arq) h+=`<div class="aviso vitoria"><b>Obra concluída!</b> Você construiu seu futuro bloco a bloco${k.repos?` (${k.repos} ${k.repos>1?'blocos repostos':'bloco reposto'})`:' sem nenhuma reposição'}.</div>`;
-  else if(!k.completa&&t>=m.dias) h+=`<div class="aviso alerta"><b>Prazo encerrado.</b> Você teve ${k.falta} ${k.falta===1?'falta':'faltas'}. Reponha para terminar a construção.</div>`;
+  if(k.completa&&!arq) h+=`<div class="aviso vitoria"><b>${pl?'Colheita!':'Obra concluída!'}</b> ${pl?'Você plantou e fez crescer o seu futuro dia a dia':'Você construiu seu futuro bloco a bloco'}${k.repos?` (${k.repos} ${k.repos>1?un+'s repostos':un+' reposto'})`:' sem nenhuma reposição'}.</div>`;
+  else if(!k.completa&&t>=m.dias) h+=`<div class="aviso alerta"><b>Prazo encerrado.</b> Você teve ${k.falta} ${k.falta===1?'falta':'faltas'}. Reponha para terminar ${pl?'a plantação':'a construção'}.</div>`;
 
-  h+=`<div style="${temaStyle(m)}"><div class="casa">${casaSVG(m)}</div>
+  h+=pl?`<div class="casa">${plantacaoSVG(m)}</div>${invHTML(m)}<div style="${temaStyle(m)}"><div class="casa">${diasSVG(m)}</div>
+  <div class="legenda"><span class="l1">Cumprido</span><span class="l2">Reposto</span><span class="l3">Falta</span><span class="l4">A cumprir</span></div></div>`
+  :`<div style="${temaStyle(m)}"><div class="casa">${casaSVG(m)}</div>
   <div class="legenda"><span class="l1">Cumprido</span><span class="l2">Reposto</span><span class="l3">Falta</span><span class="l4">A construir</span></div></div>`;
   if(m.frase) h+=`<p class="frase">${esc(m.frase)}</p>`;
   h+=`<div class="stats">
@@ -608,7 +765,7 @@ function detalhe(m){
     <div class="stat"><b>${k.hoje+k.futuro}</b><span>restantes</span></div>
   </div>`;
 
-  let info='Toque em um bloco para ver o dia'+(arq?'.':' e editar.'), acao='';
+  let info=pl?('Toque em um dia'+(arq?' para ver.':' para editar.')):('Toque em um bloco para ver o dia'+(arq?'.':' e editar.')), acao='';
   if(sel!==null&&sel<m.dias){
     const st=status(m,sel), d=somar(m.inicio,sel), s=m.slots[sel];
     const nome={ok:'cumprido no dia',repos:`reposto em ${s&&fmt(s.data)}`,falta:'falta',hoje:'é hoje',futuro:'ainda não chegou'}[st];
@@ -616,7 +773,7 @@ function detalhe(m){
     if(!arq){
       if(st==='falta') acao=`<button class="btn repor" data-act="repor" data-i="${sel}">Repor o dia ${sel+1} (fiz depois)</button>
         <button class="btn discreto" data-act="cumpri" data-i="${sel}">Eu cumpri no dia, só esqueci de marcar</button>`;
-      else if(st==='ok'||st==='repos') acao=`<button class="btn discreto" data-act="remover" data-i="${sel}">Remover este bloco</button>`;
+      else if(st==='ok'||st==='repos') acao=`<button class="btn discreto" data-act="remover" data-i="${sel}">Remover ${pl?'este dia cumprido':'este bloco'}</button>`;
     }
   }
   const escrever=(sel!==null&&sel<m.dias)?`<button class="btn discreto" data-act="escrever" data-i="${sel}">Escrever sobre este dia</button>`:'';
@@ -629,8 +786,8 @@ function detalhe(m){
     h+=`<button class="btn primario" data-act="exportar">Exportar para o histórico</button>`;
   } else {
     if(t>=0&&t<m.dias){
-      if(m.slots[t]) h+=`<button class="btn" disabled>Bloco de hoje colocado</button>`;
-      else h+=`<button class="btn primario" data-act="colocar">Colocar o bloco de hoje (dia ${t+1})</button>`;
+      if(m.slots[t]) h+=`<button class="btn" disabled>${pl?'Dia de hoje cumprido':'Bloco de hoje colocado'}</button>`;
+      else h+=`<button class="btn primario" data-act="colocar">${pl?'Cumprir o dia de hoje':'Colocar o bloco de hoje'} (dia ${t+1})</button>`;
     }
     if(k.falta) h+=`<button class="btn repor" data-act="reporProx">Repor uma falta (${k.falta} ${k.falta===1?'pendente':'pendentes'})</button>`;
   }
@@ -788,10 +945,10 @@ window.addEventListener('popstate',()=>{view=null; areaView=null; planoView=null
 if(typeof history!=='undefined'&&history.replaceState) history.replaceState({tela:'home'},'');
 
 /* ---------- ações ---------- */
-function poe(m,i,repos){m.slots[i]={data:hoje(),repos:repos}; ultimo={id:m.id,i}; sel=i; save(); render();}
+function poe(m,i,repos){m.slots[i]={data:hoje(),repos:repos}; ultimo={id:m.id,i}; sel=i; ganho=ganhoTxt(m); save(); render();}
 document.getElementById('app').addEventListener('click',e=>{
   const bl=e.target.closest('svg [data-i]');
-  if(bl){sel=+bl.dataset.i; ultimo=null; render(); return;}
+  if(bl){sel=+bl.dataset.i; ultimo=null; ganho=null; render(); return;}
   const nc=e.target.closest('[data-nchip]');
   if(nc){aNota=+nc.dataset.nchip; document.querySelectorAll('.nchip').forEach(x=>x.classList.toggle('sel',x===nc)); return;}
   const b=e.target.closest('[data-act]'); if(!b) return;
@@ -842,7 +999,7 @@ document.getElementById('app').addEventListener('click',e=>{
   else if(act==='entrar') abrirLogin();
   else if(act==='sync') sincronizar();
   else if(act==='sair'){gravaSess(null); syncSt=''; atualizaStatus();}
-  else if(act==='abrir'){view=b.dataset.id; sel=null; ultimo=null; irDetalhe(); render();}
+  else if(act==='abrir'){view=b.dataset.id; sel=null; ultimo=null; ganho=null; irDetalhe(); render();}
   else if(act==='voltar') irHome();
   else if(act==='editar'&&m) abrirDlg(m);
   else if(act==='colocar'&&m){
@@ -855,7 +1012,7 @@ document.getElementById('app').addEventListener('click',e=>{
     for(let j=0;j<m.dias;j++) if(status(m,j)==='falta'){poe(m,j,true);break;}
   }
   else if(act==='remover'&&m){
-    if(confirm('Remover o bloco do dia '+(i+1)+'?')){delete m.slots[i]; ultimo=null; save(); render();}
+    if(confirm('Remover o bloco do dia '+(i+1)+'?')){delete m.slots[i]; ultimo=null; ganho=null; save(); render();}
   }
   else if(act==='exportar'&&m){
     m.arquivada=true; m.concluidaEm=hoje(); tab='historico'; save(); irHome();
@@ -1001,11 +1158,14 @@ const dlg=document.getElementById('dlg');
 const boxCor=document.getElementById('f-cor');
 boxCor.innerHTML=Object.entries(CORES).map(([k,c])=>`<button type="button" class="cor" data-cor="${k}" style="background:${c.b}" aria-label="${c.n}" title="${c.n}"></button>`).join('');
 function marcar(){
+  document.querySelectorAll('#f-planta .chip').forEach(b=>b.classList.toggle('sel',b.dataset.planta===dPlanta));
+  document.getElementById('f-planta-box').hidden=dFormato!=='plantacao';
   document.querySelectorAll('#f-formato .chip').forEach(b=>b.classList.toggle('sel',b.dataset.formato===dFormato));
   document.querySelectorAll('#f-cor .cor').forEach(b=>b.classList.toggle('sel',b.dataset.cor===dCor));
 }
 dlg.addEventListener('click',e=>{
-  const f=e.target.closest('[data-formato]'), c=e.target.closest('[data-cor]');
+  const f=e.target.closest('[data-formato]'), c=e.target.closest('[data-cor]'), pp=e.target.closest('[data-planta]');
+  if(pp){dPlanta=pp.dataset.planta;marcar();}
   if(f){dFormato=f.dataset.formato;marcar();} if(c){dCor=c.dataset.cor;marcar();}
 });
 function abrirDlg(m){
@@ -1018,7 +1178,7 @@ function abrirDlg(m){
   document.getElementById('f-ini').value=m?m.inicio:hoje();
   document.getElementById('f-frase').value=m?(m.frase||''):'';
   dFoto=m?(m.foto||''):''; attFoto();
-  dFormato=m?(m.formato||'casa'):'casa'; dCor=m?(m.cor||'marrom'):'marrom'; marcar();
+  dPlanta=m?(m.planta||'coqueiro'):'coqueiro'; dFormato=m?(m.formato||'casa'):'casa'; dCor=m?(m.cor||'marrom'):'marrom'; marcar();
   dlg.showModal(); document.getElementById('f-nome').focus();
 }
 document.getElementById('f-cancelar').onclick=()=>dlg.close();
@@ -1033,10 +1193,10 @@ document.getElementById('f-salvar').onclick=()=>{
     const m=acharMeta(editId);
     const maior=Math.max(-1,...Object.keys(m.slots).map(Number));
     if(dias<maior+1){alert('Você já tem blocos até o dia '+(maior+1)+'. Use pelo menos '+(maior+1)+' dias ou remova esses blocos antes.');return;}
-    Object.assign(m,{nome,dias,inicio:ini,formato:dFormato,cor:dCor,frase,foto:dFoto});
+    Object.assign(m,{nome,dias,inicio:ini,formato:dFormato,planta:dPlanta,cor:dCor,frase,foto:dFoto});
     save(); dlg.close(); render(); return;
   }
-  const m={id:'m'+Date.now(),nome,dias,inicio:ini,formato:dFormato,cor:dCor,frase,foto:dFoto,slots:{}};
+  const m={id:'m'+Date.now(),nome,dias,inicio:ini,formato:dFormato,planta:dPlanta,cor:dCor,frase,foto:dFoto,slots:{}};
   db.metas.unshift(m); save(); dlg.close(); tab='ativas'; view=m.id; sel=null; ultimo=null; irDetalhe(); render();
 };
 
