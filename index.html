@@ -91,8 +91,8 @@ textarea{resize:vertical;min-height:70px}
 .foto-prev{display:block;width:100%;max-height:180px;object-fit:cover;border-radius:12px;border:1px solid var(--linha);margin-top:8px}
 .card .foto-mini{width:64px;height:64px;object-fit:cover;border-radius:10px;flex:none;border:1px solid var(--linha)}
 .nuvem{display:flex;gap:12px;flex-wrap:wrap;align-items:center;margin:-4px 0 12px;min-height:1px}
-.nav{display:flex;border-bottom:1px solid var(--linha);margin:0 0 16px}
-.nav button{flex:1;padding:12px 4px;font-size:.85rem;line-height:1.2;background:none;border:0;border-bottom:3px solid transparent;font-weight:700;color:var(--suave)}
+.nav{display:flex;flex-wrap:wrap;border-bottom:1px solid var(--linha);margin:0 0 16px}
+.nav button{flex:1 1 45%;padding:12px 4px;font-size:.85rem;line-height:1.2;background:none;border:0;border-bottom:3px solid transparent;font-weight:700;color:var(--suave)}
 .nav button.sel{color:var(--texto);border-color:var(--ok)}
 .sec{font-size:1.1rem;margin:22px 0 10px}
 .vers{background:var(--bg2);border:1px solid var(--linha);border-left:4px solid var(--ok);border-radius:12px;padding:14px 16px;margin-bottom:12px}
@@ -122,6 +122,8 @@ h1.plano-tema{font-size:1.4rem}
 .inv{display:flex;flex-wrap:wrap;gap:8px;margin:0 0 10px}
 .inv span{padding:7px 12px;border-radius:99px;border:1px dashed var(--futuro);color:var(--suave);font-size:.85rem;font-weight:600}
 .inv span.ok{border:1px solid var(--ok);background:rgba(240,178,62,.14);color:var(--texto)}
+.ideia-t{font-weight:800}
+.snip{color:var(--suave);font-size:.9rem;margin:6px 0 0;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden;white-space:pre-wrap}
 @keyframes cai{from{transform:translateY(-30px);opacity:0}to{transform:none;opacity:1}}
 .cai{animation:cai .45s cubic-bezier(.3,1.4,.5,1)}
 @media (prefers-reduced-motion:reduce){.cai{animation:none}}
@@ -197,6 +199,18 @@ h1.plano-tema{font-size:1.4rem}
   </div>
 </dialog>
 
+<dialog id="dlg-ideia">
+  <h2 id="i-titulo">Nova ideia</h2>
+  <label for="i-nome">Ideia</label>
+  <input id="i-nome" maxlength="80" placeholder="Ex.: App para controlar a frota">
+  <label for="i-data">Data em que tive esta ideia</label>
+  <input id="i-data" type="date">
+  <div class="linha2">
+    <button class="btn" id="i-cancelar" type="button">Cancelar</button>
+    <button class="btn primario" id="i-salvar" type="button">Salvar</button>
+  </div>
+</dialog>
+
 <dialog id="dlg-plano">
   <h2 id="p-titulo">Novo plano</h2>
   <label for="p-tema">Tema do plano</label>
@@ -260,7 +274,7 @@ const CORES={
 };
 let db=load(); let view=null; let sel=null; let ultimo=null; let tab='ativas';
 let editId=null, dFormato='casa', dCor='marrom', dFoto='', dPlanta='coqueiro', ganho=null;
-let secao='metas', planoView=null, editPlanoId=null, areaView=null, aMes='', aNota=null, aObs='', editVersId=null, editAreaId=null;
+let secao='metas', planoView=null, editPlanoId=null, ideiaView=null, editIdeiaId=null, areaView=null, aMes='', aNota=null, aObs='', editVersId=null, editAreaId=null;
 
 function load(){try{return JSON.parse(localStorage.getItem(KEY))||{metas:[]}}catch(e){return{metas:[]}}}
 // ===== NUVEM (Supabase) =====
@@ -275,6 +289,7 @@ function gravaSess(v){sess=v;try{v?localStorage.setItem('meufuturo.sess',JSON.st
 function hash(str){let h=5381;for(let i=0;i<str.length;i++)h=((h<<5)+h+str.charCodeAt(i))|0;return String(h)}
 const semU=(k,v)=>k==='u'?undefined:v;
 function hMeta(m){return hash(JSON.stringify(m,semU))}
+function hIdeias(){return hash((db.ideias&&db.ideias.length)?JSON.stringify(db.ideias):'[]')}
 function hPlanos(){return hash((db.planos&&db.planos.length)?JSON.stringify(db.planos):'[]')}
 function hGov(){const g=db.governo;return hash(g&&((g.versiculos||[]).length||(g.areas||[]).length)?JSON.stringify(g):'{}')}
 function hCfg(){return hash((db.titulo||'')+'|'+(db.subtitulo||''))}
@@ -289,7 +304,7 @@ function stampar(){
     if(db.h[m.id]!==h){db.h[m.id]=h; m.u=Date.now();}
   }
   for(const id of Object.keys(db.h)){
-    if(id==='_cfg'||id==='_gov'||id==='_planos'||vivos.has(id)) continue;
+    if(id==='_cfg'||id==='_gov'||id==='_planos'||id==='_ideias'||vivos.has(id)) continue;
     delete db.h[id]; db.apagadas[id]=Date.now();
   }
   if(db.h._cfg===undefined) db.h._cfg=hash('|');
@@ -298,6 +313,8 @@ function stampar(){
   const hg=hGov(); if(db.h._gov!==hg){db.h._gov=hg; db.govU=Date.now();}
   if(db.h._planos===undefined) db.h._planos=hash('[]');
   const hp=hPlanos(); if(db.h._planos!==hp){db.h._planos=hp; db.planosU=Date.now();}
+  if(db.h._ideias===undefined) db.h._ideias=hash('[]');
+  const hi=hIdeias(); if(db.h._ideias!==hi){db.h._ideias=hi; db.ideiasU=Date.now();}
 }
 function save(){stampar(); persist(); agendar();}
 function salvarDepois(){clearTimeout(tNota);tNota=setTimeout(()=>{tNota=null;save()},600);}
@@ -323,6 +340,7 @@ async function rest(path,opts={}){
   return (opts.method&&opts.method!=='GET')?null:r.json();
 }
 function linhaMeta(m){return {id:m.id,u:m.u,deleted:false,dados:m}}
+function linhaIdeias(){return {id:'_ideias',u:db.ideiasU,deleted:false,dados:{ideias:db.ideias||[]}}}
 function linhaPlanos(){return {id:'_planos',u:db.planosU,deleted:false,dados:{planos:db.planos||[]}}}
 function linhaGov(){return {id:'_gov',u:db.govU,deleted:false,dados:db.governo||{versiculos:[],areas:[]}}}
 function linhaCfg(){return {id:'_cfg',u:db.cfgU,deleted:false,dados:{titulo:db.titulo||'',subtitulo:db.subtitulo||''}}}
@@ -347,7 +365,7 @@ async function sincronizar(){
       else if(m.u<r.u) baixar.push(m.id);
     }
     for(const r of rem){
-      if(r.id==='_cfg'||r.id==='_gov'||r.id==='_planos'||r.deleted||db.metas.some(m=>m.id===r.id)) continue;
+      if(r.id==='_cfg'||r.id==='_gov'||r.id==='_planos'||r.id==='_ideias'||r.deleted||db.metas.some(m=>m.id===r.id)) continue;
       const tomb=db.apagadas[r.id];
       if(tomb&&tomb>=r.u) subir.push({id:r.id,u:tomb,deleted:true,dados:null});
       else baixar.push(r.id);
@@ -361,12 +379,16 @@ async function sincronizar(){
     const rp=rmap.get('_planos'), pu=db.planosU||0;
     if(rp){ if(rp.u>pu) baixar.push('_planos'); else if(pu>rp.u) subir.push(linhaPlanos()); }
     else if(pu) subir.push(linhaPlanos());
+    const ri=rmap.get('_ideias'), iu=db.ideiasU||0;
+    if(ri){ if(ri.u>iu) baixar.push('_ideias'); else if(iu>ri.u) subir.push(linhaIdeias()); }
+    else if(iu) subir.push(linhaIdeias());
 
     if(baixar.length){
       const linhas=await rest('meu_futuro_metas?select=id,u,dados&id=in.('+baixar.join(',')+')');
       for(const r of linhas){
         if(!r.dados) continue;
-        if(r.id==='_planos'){db.planos=r.dados.planos||[];db.planosU=r.u;db.h._planos=hPlanos();}
+        if(r.id==='_ideias'){db.ideias=r.dados.ideias||[];db.ideiasU=r.u;db.h._ideias=hIdeias();}
+        else if(r.id==='_planos'){db.planos=r.dados.planos||[];db.planosU=r.u;db.h._planos=hPlanos();}
         else if(r.id==='_gov'){db.governo={versiculos:r.dados.versiculos||[],areas:r.dados.areas||[]};db.govU=r.u;db.h._gov=hGov();}
         else if(r.id==='_cfg'){db.titulo=r.dados.titulo||'';db.subtitulo=r.dados.subtitulo||'';db.cfgU=r.u;db.h._cfg=hCfg();}
         else{
@@ -697,6 +719,7 @@ function render(){
   const app=document.getElementById('app');
   if(!view&&secao==='governo'&&areaView){const a=acharArea(areaView); if(a){app.innerHTML=areaDetalhe(a);return;} areaView=null;}
   if(!view&&secao==='planos'&&planoView){const pl=acharPlano(planoView); if(pl){app.innerHTML=planoDetalhe(pl);return;} planoView=null;}
+  if(!view&&secao==='ideias'&&ideiaView){const id=acharIdeia(ideiaView); if(id){app.innerHTML=ideiaDetalhe(id);return;} ideiaView=null;}
   const m=view&&acharMeta(view);
   if(!m){view=null; app.innerHTML=lista(); return;}
   app.innerHTML=detalhe(m);
@@ -706,12 +729,12 @@ function lista(){
   const hist=db.metas.filter(m=>m.arquivada).sort((a,b)=>(b.concluidaEm||'').localeCompare(a.concluidaEm||''));
   let h=`<div class="topo"><h1>${esc(tituloApp())}</h1><button class="link forte" data-act="titulo">Editar</button></div><p class="sub">${esc(subApp())}</p>
   <div id="nuvem" class="nuvem">${nuvemHTML()}</div>
-  <div class="nav" role="tablist"><button class="${secao==='metas'?'sel':''}" data-act="sec" data-sec="metas">Minhas metas</button><button class="${secao==='governo'?'sel':''}" data-act="sec" data-sec="governo">O meu governo vem de Deus</button><button class="${secao==='planos'?'sel':''}" data-act="sec" data-sec="planos">Planos futuros</button></div>
-  ${secao==='governo'?governoHTML():secao==='planos'?planosHTML():`<div class="tabs" role="tablist">
+  <div class="nav" role="tablist"><button class="${secao==='metas'?'sel':''}" data-act="sec" data-sec="metas">Minhas metas</button><button class="${secao==='governo'?'sel':''}" data-act="sec" data-sec="governo">O meu governo vem de Deus</button><button class="${secao==='planos'?'sel':''}" data-act="sec" data-sec="planos">Planos futuros</button><button class="${secao==='ideias'?'sel':''}" data-act="sec" data-sec="ideias">Ideias</button></div>
+  ${secao==='governo'?governoHTML():secao==='planos'?planosHTML():secao==='ideias'?ideiasHTML():`<div class="tabs" role="tablist">
     <button class="tab ${tab==='ativas'?'sel':''}" data-act="tab" data-tab="ativas">Em andamento (${ativas.length})</button>
     <button class="tab ${tab==='historico'?'sel':''}" data-act="tab" data-tab="historico">Histórico (${hist.length})</button>
   </div>`}`;
-  if(secao==='governo'||secao==='planos') return h;
+  if(secao==='governo'||secao==='planos'||secao==='ideias') return h;
   if(tab==='ativas'){
     if(!ativas.length) h+=`<div class="vazio">Você ainda não tem nenhuma meta em andamento.<br>Crie uma e comece a construir.</div>`;
     for(const m of ativas){
@@ -802,6 +825,30 @@ function detalhe(m){
   }
   h+=`<button class="btn" data-act="voltar">&larr; ${arq?'Voltar ao histórico':'Voltar às metas'}</button>`;
   return h;
+}
+
+/* ---------- Ideias ---------- */
+function acharIdeia(id){return (db.ideias||[]).find(x=>x.id===id)}
+function ideiasHTML(){
+  const L=[...(db.ideias||[])].sort((a,b)=>(b.data||'').localeCompare(a.data||'')||b.id.localeCompare(a.id));
+  let h=`<h2 class="sec" style="margin-top:4px">Ideias</h2><p class="sub">Projetos que tenho em mente e que ainda não vou executar.</p>`;
+  if(!L.length) h+=`<div class="vazio">Nenhuma ideia ainda.<br>Escreva a primeira antes que ela se perca.</div>`;
+  for(const x of L){
+    h+=`<button class="card" data-act="abrirIdeia" data-id="${x.id}" style="display:block"><h2 class="ideia-t">${esc(x.titulo)}</h2>
+      <div class="meta-linha">Registrada em ${fmtFull(x.data)}</div>
+      ${x.texto?`<p class="snip">${esc(x.texto)}</p>`:''}</button>`;
+  }
+  h+=`<button class="btn primario" data-act="novaIdeia">Adicionar ideia</button>`;
+  return h;
+}
+function ideiaDetalhe(x){
+  return `<div class="topo"><button class="link" data-act="voltarIdeia">&larr; Ideias</button><button class="link forte" data-act="editIdeia">Editar</button></div>
+  <h1 class="ideia-t">${esc(x.titulo)}</h1>
+  <p class="sub">Registrada em ${fmtFull(x.data)}</p>
+  <h2 class="sec">Descrição da ideia</h2>
+  <textarea data-ideia-texto rows="12" maxlength="8000" placeholder="Descreva a ideia: o que é, para quem serve, por que vale a pena, o que seria preciso...">${esc(x.texto||'')}</textarea>
+  <button class="btn repor" data-act="delIdeia">Excluir esta ideia</button>
+  <button class="btn" data-act="voltarIdeia">&larr; Voltar</button>`;
 }
 
 /* ---------- Planos futuros ---------- */
@@ -939,9 +986,9 @@ function areaDetalhe(a){
 function irDetalhe(){ if(typeof history!=='undefined'&&!(history.state&&history.state.tela==='det')) history.pushState({tela:'det'},''); }
 function irHome(){
   if(typeof history!=='undefined'&&history.state&&history.state.tela==='det') history.back();
-  else {view=null; areaView=null; planoView=null; sel=null; render();}
+  else {view=null; areaView=null; planoView=null; ideiaView=null; sel=null; render();}
 }
-window.addEventListener('popstate',()=>{view=null; areaView=null; planoView=null; sel=null; render();});
+window.addEventListener('popstate',()=>{view=null; areaView=null; planoView=null; ideiaView=null; sel=null; render();});
 if(typeof history!=='undefined'&&history.replaceState) history.replaceState({tela:'home'},'');
 
 /* ---------- ações ---------- */
@@ -962,7 +1009,15 @@ document.getElementById('app').addEventListener('click',e=>{
     const ta=document.getElementById('nota-'+i); if(ta){ta.scrollIntoView({block:'center'});ta.focus();}
   }
   else if(act==='tab'){tab=b.dataset.tab; render();}
-  else if(act==='sec'){secao=b.dataset.sec; areaView=null; planoView=null; render();}
+  else if(act==='sec'){secao=b.dataset.sec; areaView=null; planoView=null; ideiaView=null; render();}
+  else if(act==='novaIdeia') abrirIdeiaDlg(null);
+  else if(act==='abrirIdeia'){const x=acharIdeia(b.dataset.id); if(x){ideiaView=x.id;irDetalhe();render();}}
+  else if(act==='voltarIdeia') irHome();
+  else if(act==='editIdeia'){const x=acharIdeia(ideiaView); if(x) abrirIdeiaDlg(x);}
+  else if(act==='delIdeia'){
+    const x=acharIdeia(ideiaView); if(!x) return;
+    confirmar('Excluir ideia?','Tem certeza que deseja excluir "'+x.titulo+'" e tudo o que você escreveu nela? Isso não pode ser desfeito.',()=>{db.ideias=db.ideias.filter(y=>y.id!==x.id);save();irHome();});
+  }
   else if(act==='novoPlano') abrirPlanoDlg(null);
   else if(act==='abrirPlano'){const pl=acharPlano(b.dataset.id); if(pl){planoView=pl.id;irDetalhe();render();}}
   else if(act==='voltarPlano') irHome();
@@ -1033,6 +1088,7 @@ document.getElementById('app').addEventListener('change',e=>{
 });
 document.getElementById('app').addEventListener('input',e=>{
   if(e.target.id==='a-obs'){aObs=e.target.value; return;}
+  if(e.target.matches('[data-ideia-texto]')){const x=ideiaView&&acharIdeia(ideiaView); if(x){x.texto=e.target.value; salvarDepois();} return;}
   if(e.target.matches('[data-plano-texto]')){const pl=planoView&&acharPlano(planoView); if(pl){pl.texto=e.target.value; salvarDepois();} return;}
   if(e.target.matches('[data-instr]')){const mm=view&&acharMeta(view); if(mm){mm.instrucoes=e.target.value; salvarDepois();} return;}
   const t=e.target.closest('[data-nota]'); const m=view&&acharMeta(view); if(!t||!m) return;
@@ -1066,6 +1122,25 @@ document.getElementById('c-sim').onclick=()=>{const f=acaoConf;acaoConf=null;cdl
 document.getElementById('f-excluir').onclick=()=>{
   const m=editId&&acharMeta(editId); if(!m) return;
   dlg.close(); pedirExclusao(m);
+};
+
+/* ---------- ideias: criar / editar ---------- */
+const idlg=document.getElementById('dlg-ideia');
+function abrirIdeiaDlg(x){
+  editIdeiaId=x?x.id:null;
+  document.getElementById('i-titulo').textContent=x?'Editar ideia':'Nova ideia';
+  document.getElementById('i-nome').value=x?x.titulo:'';
+  document.getElementById('i-data').value=x?x.data:hoje();
+  idlg.showModal(); document.getElementById('i-nome').focus();
+}
+document.getElementById('i-cancelar').onclick=()=>idlg.close();
+document.getElementById('i-salvar').onclick=()=>{
+  const titulo=document.getElementById('i-nome').value.trim(), data=document.getElementById('i-data').value||hoje();
+  if(!titulo){document.getElementById('i-nome').focus();return;}
+  db.ideias=db.ideias||[];
+  if(editIdeiaId){const x=acharIdeia(editIdeiaId); if(x){x.titulo=titulo;x.data=data;}}
+  else {const x={id:'i'+Date.now(),titulo,data,texto:''}; db.ideias.unshift(x); ideiaView=x.id; irDetalhe();}
+  save(); idlg.close(); render();
 };
 
 /* ---------- planos: criar / editar ---------- */
